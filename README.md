@@ -1,4 +1,4 @@
-# ste-voice
+# STE Voice
 
 轻量的 SillyTavern 逐句配音扩展。识别正文台词，在台词旁添加播放按钮；点击后调用 ElevenLabs。可选用酒馆当前连接的 LLM 标注情感，生成的音频缓存在本地浏览器。无构建步骤，无额外运行服务。
 
@@ -6,7 +6,7 @@
 
 需要 SillyTavern 1.18.0 或更新版本，以及现代浏览器。将整个目录放到 `SillyTavern/data/default-user/extensions/ste-voice`（其他酒馆账号使用对应账号的 extensions 目录），刷新酒馆页面。开发时也可以将该位置设为指向本目录的目录联接。
 
-在「扩展 → ste-voice」配置：
+在「扩展 → STE Voice」配置：
 
 1. 点「管理 ElevenLabs 密钥」，使用酒馆自带的密钥管理器保存 API Key。与内置 TTS 共用同一个 ElevenLabs 密钥槽；密钥保存在酒馆服务端，扩展不另外保存密钥。
 2. 点「读取音色列表」，在「默认音色」单选下拉框里选择音色；列表显示音色名称和 ID。也可选择「手动填写音色 ID」后自行输入。读取列表需要密钥的 `voices_read` 权限；若密钥缺少该权限，ElevenLabs 返回 `401 missing_permissions`，部分酒馆版本会将其转换为 500。模型默认 `eleven_v3`。

@@ -53,4 +53,4 @@ const server = http.createServer(async (req, res) => {
         res.end(content);
     } catch (error) { res.writeHead(500); res.end(String(error)); }
 });
-server.listen(18746, '127.0.0.1', () => process.stdout.write('ste-voice fixture: http://127.0.0.1:18746\n'));
+server.listen(18746, '127.0.0.1', () => process.stdout.write('STE Voice fixture: http://127.0.0.1:18746\n'));

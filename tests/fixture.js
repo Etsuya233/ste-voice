@@ -272,11 +272,11 @@ document.querySelector('#run-tests').addEventListener('click', async () => {
         passed('音色使用原生单选下拉框；选择正确保存；手动 ID 在刷新列表后保留');
 
         document.querySelector('#test-result').textContent += `\n\n${results.length} / ${results.length} PASS · 模拟接口，未调用真实 LLM 或付费语音服务`;
-        document.title = `ste-voice — ${results.length} tests passed`;
+        document.title = `STE Voice — ${results.length} tests passed`;
         document.querySelector('#test-result').dataset.done = 'true';
     } catch (error) {
         document.querySelector('#test-result').textContent += `\nFAIL ${error.stack}`;
-        document.title = 'ste-voice — TEST FAILED';
+        document.title = 'STE Voice — TEST FAILED';
         console.error(error);
     }
 });

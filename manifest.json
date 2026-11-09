@@ -1,11 +1,11 @@
 {
-  "display_name": "ste-voice",
+  "display_name": "STE Voice",
   "loading_order": 40,
   "requires": [],
   "optional": [],
   "js": "index.js",
   "css": "style.css",
   "author": "Etsuya",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "minimum_client_version": "1.18.0"
 }

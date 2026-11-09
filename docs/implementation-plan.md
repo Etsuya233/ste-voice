@@ -1,4 +1,4 @@
-# ste-voice 实施计划
+# STE Voice 实施计划
 
 目标：独立的 SillyTavern 前端扩展，提供台词提取、逐句按需合成、可选 LLM 情感标注和 ElevenLabs 请求复写。直接显示收到的异常，不翻译错误。
 
