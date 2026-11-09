@@ -1,0 +1,61 @@
+<div id="ste-voice-settings" class="ste-voice-settings">
+  <div class="inline-drawer">
+    <div class="inline-drawer-toggle inline-drawer-header">
+      <b>ste-voice</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
+    </div>
+    <div class="inline-drawer-content">
+      <label class="checkbox_label"><input type="checkbox" name="enabled"><span>启用逐句朗读</span></label>
+      <label class="checkbox_label"><input type="checkbox" name="emotion"><span>点击后用 LLM 标注情感</span></label>
+      <label class="checkbox_label"><input type="checkbox" name="cache"><span>保存语音缓存（最多 100 MB）</span></label>
+      <p class="ste-voice-hint">收到回复时只识别台词。点击后才请求模型或生成语音。</p>
+      <label>ElevenLabs API Key</label>
+      <div class="menu_button menu_button_icon manage-api-keys" data-key="api_key_elevenlabs" role="button" tabindex="0"><i class="fa-solid fa-key"></i><span>管理 ElevenLabs 密钥</span></div>
+      <small>与酒馆内置 TTS 共用密钥，保存在酒馆服务端。</small>
+      <label>默认音色<select class="text_pole" name="voiceChoice"><option value="">先读取音色列表</option><option value="@manual">手动填写音色 ID</option></select></label>
+      <label data-manual-voice hidden>音色 ID<input class="text_pole" name="voiceId" type="text" autocomplete="off" placeholder="ElevenLabs voice_id"></label>
+      <button type="button" class="menu_button" data-action="voices">读取音色列表</button>
+      <small>读取列表后，在上方选择音色。读取需要 voices_read 权限；也可选择「手动填写音色 ID」。</small>
+      <label>模型<select class="text_pole" name="model">
+        <option value="eleven_v3">Eleven v3 · eleven_v3</option>
+        <option value="eleven_v4">Eleven v4 · eleven_v4</option>
+        <option value="eleven_v4_turbo">Eleven v4 Turbo · eleven_v4_turbo</option>
+        <option value="eleven_v3_conversational">Eleven v3 Conversational · eleven_v3_conversational</option>
+        <option value="eleven_multilingual_v2">Eleven Multilingual v2 · eleven_multilingual_v2</option>
+        <option value="eleven_flash_v2_5">Eleven Flash v2.5 · eleven_flash_v2_5</option>
+        <option value="eleven_turbo_v2_5">Eleven Turbo v2.5 · eleven_turbo_v2_5</option>
+        <option value="eleven_turbo_v2">Eleven Turbo v2 · eleven_turbo_v2</option>
+        <option value="eleven_flash_v2">Eleven Flash v2 · eleven_flash_v2</option>
+      </select></label>
+      <details>
+        <summary>请求复写</summary>
+        <p>顺序：默认值 → 全局 JSON → 说话者 JSON。嵌套对象合并，数组和 null 整体替换。voice_id 用于接口路径。</p>
+        <label>全局请求 JSON<textarea class="text_pole" name="overrides" rows="7" spellcheck="false" placeholder='{"voice_settings":{"stability":0.5},"language_code":"zh"}'></textarea></label>
+        <label>说话者请求 JSON<textarea class="text_pole" name="speakers" rows="7" spellcheck="false" placeholder='{"小雨":{"voice_id":"音色ID","voice_settings":{"stability":0.5}}}'></textarea></label>
+      </details>
+      <details>
+        <summary>台词提取规则</summary>
+        <label>规则范围<select class="text_pole" name="ruleScope"><option value="global">全局</option><option value="card">当前角色卡 / 群聊</option></select></label>
+        <small data-card-label></small>
+        <label>提取正则（不含两侧斜杠）<textarea class="text_pole" name="pattern" rows="3" spellcheck="false"></textarea></label>
+        <label>正则 flags<input class="text_pole" name="flags" type="text"></label>
+        <label>台词捕获组（组号或名称；内置规则使用 auto）<input class="text_pole" name="textGroup" type="text"></label>
+        <label>说话者捕获组（留空使用消息作者）<input class="text_pole" name="speakerGroup" type="text"></label>
+        <label>排除内容正则<textarea class="text_pole" name="excludePattern" rows="3" spellcheck="false"></textarea></label>
+        <label>排除正则 flags<input class="text_pole" name="excludeFlags" type="text"></label>
+        <button type="button" class="menu_button" data-action="reset-rules">恢复内置规则</button>
+        <button type="button" class="menu_button" data-action="inherit-rules">当前卡恢复跟随全局</button>
+      </details>
+      <div class="ste-voice-actions"><button type="button" class="menu_button" data-action="save">保存设置</button><button type="button" class="menu_button" data-action="stop">停止</button><button type="button" class="menu_button" data-action="clear-cache">清空语音缓存</button></div>
+      <details>
+        <summary>提取与请求预览</summary>
+        <p>读取表单当前配置，不调用 API。序号从 0 开始；可在 JSON 中覆盖 text，但会改变实际朗读内容。</p>
+        <label>示例说话者<input class="text_pole" name="previewSpeaker" type="text" placeholder="留空使用当前角色名"></label>
+        <textarea class="text_pole" name="previewText" rows="5" placeholder="粘贴消息正文，或留空使用最新角色回复"></textarea>
+        <button type="button" class="menu_button" data-action="preview">预览最终请求</button>
+        <pre data-preview></pre>
+      </details>
+      <pre class="ste-voice-settings-error" data-error role="alert" hidden></pre>
+      <output data-status aria-live="polite"></output>
+    </div>
+  </div>
+</div>
