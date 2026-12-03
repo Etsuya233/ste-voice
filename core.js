@@ -110,11 +110,12 @@ export function validateSettings(settings) {
     }
 }
 
-export function buildSpeechRequest(settings, speaker, text) {
+export function buildSpeechRequest(settings, speaker, text, { preserveText = false } = {}) {
     const speakers = parseObject(settings.speakers);
     let request = mergeObjects({ voice_id: settings.voiceId.trim(), model_id: settings.model.trim(), text }, parseObject(settings.overrides));
-    if (Object.hasOwn(speakers, speaker)) request = mergeObjects(request, speakers[speaker]);
+    if (speaker != null && Object.hasOwn(speakers, speaker)) request = mergeObjects(request, speakers[speaker]);
     const { voice_id: voiceId, ...body } = request;
+    if (preserveText) body.text = text;
     if (typeof voiceId !== 'string' || !/^[A-Za-z0-9_-]+$/.test(voiceId)) {
         throw new TypeError('voice_id must be a non-empty ElevenLabs voice ID');
     }
