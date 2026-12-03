@@ -1,4 +1,5 @@
 import { DEFAULT_RULES, buildSpeechRequest, formatError, validateSettings } from './core.js';
+import { createBackup, hasElevenLabsKey, readBackup } from './settings-backup.js';
 
 export function cardKey(context) {
     if (context.groupId != null) return `group:${context.groupId}`;
@@ -6,7 +7,7 @@ export function cardKey(context) {
     return null;
 }
 
-export async function mountSettings({ getSettings, save, stop, clearCache, loadVoices, previewSegments }) {
+export async function mountSettings({ getSettings, save, stop, clearCache, loadVoices, previewSegments, readKey, writeKey }) {
     const response = await fetch(new URL('./settings.html', import.meta.url));
     if (!response.ok) throw new Error(`HTTP ${response.status} ${response.statusText}\n${await response.text()}`);
     const template = document.createElement('template');
@@ -16,9 +17,66 @@ export async function mountSettings({ getSettings, save, stop, clearCache, loadV
     const field = name => root.querySelector(`[name="${name}"]`);
     const errorPanel = root.querySelector('[data-error]');
     const status = root.querySelector('[data-status]');
+    const importDialog = root.querySelector('.ste-voice-import-dialog');
+    importDialog.addEventListener('keydown', event => {
+        if (event.key === 'Escape') event.stopPropagation();
+    });
     let editingCard = cardKey(SillyTavern.getContext());
     const ruleFields = Object.keys(DEFAULT_RULES);
     let voices = [];
+    let voiceListVersion = 0;
+    let transferring = false;
+    const backupButtons = root.querySelectorAll('[data-action="export-settings"], [data-action="import-settings"], [data-action="save"], [data-action="inherit-rules"]');
+
+    async function transferSettings(operation) {
+        if (transferring) return;
+        transferring = true;
+        for (const button of backupButtons) button.disabled = true;
+        status.textContent = '';
+        errorPanel.hidden = true;
+        try {
+            await operation();
+        } catch (error) {
+            errorPanel.textContent = formatError(error);
+            errorPanel.hidden = false;
+        } finally {
+            transferring = false;
+            for (const button of backupButtons) button.disabled = false;
+        }
+    }
+
+    async function exportSettings() {
+        const saved = structuredClone(getSettings());
+        let key;
+        if (field('includeElevenLabsKey').checked) {
+            try {
+                key = await readKey();
+            } catch {
+                // Export the settings even if the host rejects the key lookup.
+            }
+            if (!hasElevenLabsKey(key)) {
+                toastr.warning('无法读取当前 ElevenLabs 密钥，导出的文件仅包含设置。');
+            }
+        }
+        const backup = createBackup(saved, key);
+        const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'ste-voice-settings.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        status.textContent = '已导出设置';
+    }
+
+    async function confirmImport(hasKey) {
+        const keyOption = field('importElevenLabsKey');
+        importDialog.querySelector('[data-import-key]').hidden = !hasKey;
+        keyOption.checked = hasKey;
+        importDialog.returnValue = '';
+        importDialog.showModal();
+        await new Promise(resolve => importDialog.addEventListener('close', resolve, { once: true }));
+        return { confirmed: importDialog.returnValue === 'import', importKey: keyOption.checked };
+    }
 
     function renderVoiceChoices() {
         const select = field('voiceChoice');
@@ -73,6 +131,23 @@ export async function mountSettings({ getSettings, save, stop, clearCache, loadV
     }
 
     root.addEventListener('change', event => {
+        if (event.target === field('settingsFile')) {
+            const [file] = event.target.files;
+            event.target.value = '';
+            if (file) void transferSettings(async () => {
+                const { settings, elevenLabsKey } = readBackup(await file.text());
+                const { confirmed, importKey } = await confirmImport(hasElevenLabsKey(elevenLabsKey));
+                if (!confirmed) return;
+                if (importKey) {
+                    await writeKey(elevenLabsKey);
+                    voiceListVersion++;
+                    voices = [];
+                }
+                save(settings);
+                refresh();
+                status.textContent = importKey ? '已导入设置并启用 ElevenLabs 密钥' : '已导入设置';
+            });
+        }
         if (event.target === field('ruleScope')) showRules();
         if (event.target === field('voiceChoice')) {
             const manual = event.target.value === '@manual';
@@ -83,6 +158,15 @@ export async function mountSettings({ getSettings, save, stop, clearCache, loadV
     root.addEventListener('click', async event => {
         const action = event.target.closest('[data-action]')?.dataset.action;
         if (!action) return;
+        if (action === 'import-settings') {
+            if (!transferring) field('settingsFile').click();
+            return;
+        }
+        if (action === 'export-settings') {
+            await transferSettings(exportSettings);
+            return;
+        }
+        if (transferring && ['save', 'inherit-rules'].includes(action)) return;
         errorPanel.hidden = true;
         status.textContent = '';
         try {
@@ -101,12 +185,17 @@ export async function mountSettings({ getSettings, save, stop, clearCache, loadV
                     break;
                 case 'voices': {
                     const button = root.querySelector('[data-action="voices"]');
+                    const version = voiceListVersion;
                     button.disabled = true;
                     status.textContent = '正在读取音色列表…';
                     try {
-                        voices = await loadVoices();
+                        const loadedVoices = await loadVoices();
+                        if (version !== voiceListVersion) break;
+                        voices = loadedVoices;
                         renderVoiceChoices();
                         status.textContent = `${voices.length} 个音色已载入，请在「默认音色」中选择`;
+                    } catch (error) {
+                        if (version === voiceListVersion) throw error;
                     } finally {
                         button.disabled = false;
                     }

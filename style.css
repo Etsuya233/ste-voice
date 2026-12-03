@@ -1,6 +1,9 @@
 .ste-voice-settings label { display: block; margin-top: 9px; }
 .ste-voice-settings .checkbox_label { display: flex; }
-.ste-voice-settings [data-manual-voice][hidden] { display: none; }
+.ste-voice-settings [data-manual-voice][hidden], .ste-voice-settings [data-import-key][hidden] { display: none; }
+.ste-voice-import-dialog { max-width: min(480px, calc(100% - 32px)); padding: 16px; background: var(--SmartThemeBlurTintColor, #222); color: var(--SmartThemeBodyColor, #eee); border: 1px solid var(--SmartThemeBorderColor, #777); border-radius: 8px; }
+.ste-voice-import-dialog::backdrop { background: rgb(0 0 0 / 60%); }
+.ste-voice-import-dialog .ste-voice-actions { justify-content: flex-end; }
 .ste-voice-settings .menu_button { width: fit-content; max-width: 100%; white-space: nowrap; flex-shrink: 0; }
 .ste-voice-settings details { margin: 12px 0; }
 .ste-voice-settings summary { cursor: pointer; font-weight: 600; }

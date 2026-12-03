@@ -5,6 +5,7 @@ import { attachButtons, showMessageError } from './dom.js';
 import { cardKey, mountSettings } from './settings.js';
 
 const context = () => SillyTavern.getContext();
+const ELEVENLABS_SECRET = 'api_key_elevenlabs';
 const cache = new AudioCache();
 const player = new AudioPlayer();
 const messages = new Map();
@@ -241,6 +242,19 @@ async function init() {
             const data = await response.json();
             if (!Array.isArray(data.voices)) throw new TypeError('Expected voices array');
             return data.voices;
+        },
+        readKey: async () => {
+            const { findSecret } = await import('/scripts/secrets.js');
+            return findSecret(ELEVENLABS_SECRET);
+        },
+        writeKey: async value => {
+            try {
+                const { writeSecret } = await import('/scripts/secrets.js');
+                if (await writeSecret(ELEVENLABS_SECRET, value, 'STE Voice 导入')) return;
+            } catch {
+                // Avoid exposing details from the secret write in the settings panel.
+            }
+            throw new Error('无法确认 ElevenLabs 密钥已保存，请检查酒馆的密钥管理。STE Voice 设置未导入。');
         },
         previewSegments: prepareSegments,
     });

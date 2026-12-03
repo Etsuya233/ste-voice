@@ -47,6 +47,26 @@
       </details>
       <div class="ste-voice-actions"><button type="button" class="menu_button" data-action="save">保存设置</button><button type="button" class="menu_button" data-action="stop">停止</button><button type="button" class="menu_button" data-action="clear-cache">清空语音缓存</button></div>
       <details>
+        <summary>导入与导出设置</summary>
+        <label class="checkbox_label"><input type="checkbox" name="includeElevenLabsKey"><span>导出时包含当前 ElevenLabs 密钥（明文）</span></label>
+        <div class="ste-voice-actions">
+          <button type="button" class="menu_button" data-action="export-settings">导出已保存设置</button>
+          <button type="button" class="menu_button" data-action="import-settings">从 JSON 导入设置</button>
+        </div>
+        <input type="file" name="settingsFile" accept=".json,application/json" hidden>
+      </details>
+      <dialog class="ste-voice-import-dialog" aria-labelledby="ste-voice-import-title">
+        <form method="dialog">
+          <h3 id="ste-voice-import-title">导入 STE Voice 设置</h3>
+          <p>导入会覆盖已保存的 STE Voice 设置及角色卡、群聊规则。</p>
+          <label class="checkbox_label" data-import-key><input type="checkbox" name="importElevenLabsKey"><span>同时导入并启用备份中的 ElevenLabs 密钥</span></label>
+          <div class="ste-voice-actions">
+            <button class="menu_button" value="cancel" autofocus>取消</button>
+            <button class="menu_button" value="import">导入</button>
+          </div>
+        </form>
+      </dialog>
+      <details>
         <summary>提取与请求预览</summary>
         <p>读取表单当前配置，不调用 API。序号从 0 开始；可在 JSON 中覆盖 text，但会改变实际朗读内容。</p>
         <label>示例说话者<input class="text_pole" name="previewSpeaker" type="text" placeholder="留空使用当前角色名"></label>
