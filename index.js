@@ -1,7 +1,7 @@
 import { showdown } from '/lib.js';
 import { DEFAULT_SETTINGS, EMOTION_PROMPT, applyAnnotations, buildSpeechRequest, extractDialogue, formatError, stableStringify, validateSettings } from './core.js';
 import { AudioCache, AudioPlayer } from './audio.js';
-import { attachButtons, showMessageError } from './dom.js';
+import { attachButtons, setPlayButtonState, showMessageError } from './dom.js';
 import { cardKey, mountSettings } from './settings.js';
 import { createVoiceApi } from './voice-api.js';
 
@@ -31,17 +31,10 @@ async function post(path, body, signal) {
     return response;
 }
 
-function setButton(button, state) {
-    button.dataset.state = state;
-    button.textContent = { idle: '▶', analysis: '…', generating: '…', playing: '■', error: '!' }[state];
-    button.setAttribute('aria-busy', String(state === 'analysis' || state === 'generating'));
-    button.title = `${button.dataset.label} · ${{ idle: '朗读', analysis: '分析中，点击停止', generating: '生成中，点击停止', playing: '播放中，点击停止', error: '点击重试' }[state]}`;
-}
-
 function stop() {
     generation++;
     player.stop();
-    if (active) setButton(active.button, 'idle');
+    if (active) setPlayButtonState(active.button, 'idle');
     active = null;
 }
 
@@ -142,7 +135,7 @@ async function play(record, segment, button, plain = false) {
         let text = segment.text;
         if (snapshot.emotion && !plain) {
             analyzing = true;
-            setButton(button, 'analysis');
+            setPlayButtonState(button, 'analysis');
             const annotated = await annotate(record);
             if (!alive()) return;
             text = annotated[segment.id];
@@ -150,20 +143,20 @@ async function play(record, segment, button, plain = false) {
         analyzing = false;
         const request = buildSpeechRequest(snapshot, segment.speaker, text);
         if (!alive()) return;
-        setButton(button, 'generating');
+        setPlayButtonState(button, 'generating');
         const blob = await getAudio(request, snapshot.cache);
         if (!alive()) return;
-        setButton(button, 'playing');
+        setPlayButtonState(button, 'playing');
         await player.play(blob, () => {
-            if (alive()) { setButton(button, 'idle'); active = null; }
+            if (alive()) { setPlayButtonState(button, 'idle'); active = null; }
         }, error => {
-            if (alive()) { setButton(button, 'error'); showMessageError(record.root, error); active = null; }
+            if (alive()) { setPlayButtonState(button, 'error'); showMessageError(record.root, error); active = null; }
         });
     } catch (error) {
         if (!alive()) return;
         player.stop();
         active = null;
-        setButton(button, 'error');
+        setPlayButtonState(button, 'error');
         showMessageError(record.root, error, analyzing ? () => play(record, segment, button, true) : null);
         console.error('[ste-voice]', error);
     }
@@ -201,7 +194,6 @@ function scan() {
         try {
             record.segments = prepareSegments(message.mes, rules, message.name, id);
             attachButtons(root, record.source, record.segments, (segment, button) => play(record, segment, button));
-            for (const button of root.querySelectorAll('.ste-voice-play')) button.dataset.label = button.title;
         } catch (error) {
             showMessageError(root, error);
         }

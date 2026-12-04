@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS } from '../core.js';
 import { AudioCache } from '../audio.js';
+import { attachButtons } from '../dom.js';
 
 const eventNames = ['APP_READY', 'CHARACTER_MESSAGE_RENDERED', 'MESSAGE_EDITED', 'MESSAGE_UPDATED', 'MESSAGE_SWIPED', 'MESSAGE_DELETED', 'MORE_MESSAGES_LOADED', 'CHAT_CHANGED', 'GENERATION_STARTED', 'GENERATION_ENDED', 'GENERATION_STOPPED'];
 const listeners = new Map();
@@ -104,6 +105,11 @@ document.querySelector('#run-tests').addEventListener('click', async () => {
         assert((await requests()).length === 0 && llmCalls.length === 0, 'No requests before click');
         assert(document.querySelector('#chat strong').textContent === '担心', 'Markdown node preserved');
         assert(document.querySelectorAll('#chat q').length === 0, 'Fixture remains original Markdown DOM');
+        assert(buttons().map(button => button.previousSibling.textContent.at(-1)).join('') === '”」”', 'Buttons follow closing quotes');
+        const quoted = document.createElement('p');
+        quoted.innerHTML = '<q>“别<strong>担心</strong>。”</q>';
+        attachButtons(quoted, '“别**担心**。”', [{ id: 0, speaker: '小雨', text: '别担心。', start: 1, end: 9 }], () => {});
+        assert(quoted.lastElementChild.matches('q + .ste-voice-play'), 'Button sits outside the host quote element');
         passed('收到消息仅提取台词；Markdown 节点保留；重复台词分别挂载');
 
         ctx.chat.push({ mes: '她刚走到门口。\n\n她说：<q>「 **走** 」</q>\n\n她想走近一点。\n\n又说：「走」', name: '小雨', is_user: false, swipe_id: 0 });
@@ -112,7 +118,7 @@ document.querySelector('#run-tests').addEventListener('click', async () => {
         await until(() => buttons().length === 5, 'short dialogue controls');
         const paragraphs = [...document.querySelectorAll('.mes[mesid="1"] .mes_text p')];
         assert(!paragraphs[0].querySelector('.ste-voice-play') && !paragraphs[2].querySelector('.ste-voice-play'), 'Short dialogue buttons must skip identical words in narration');
-        assert(paragraphs[1].querySelector('q .ste-voice-play') && paragraphs[3].querySelector('.ste-voice-play'), 'Repeated short dialogue buttons follow both quotes');
+        assert(paragraphs[1].querySelector('q + .ste-voice-play') && paragraphs[3].querySelector('.ste-voice-play')?.previousSibling.textContent.endsWith('」'), 'Repeated short dialogue buttons follow both quotes');
         ctx.chat.pop();
         render();
         await eventSource.emit('MESSAGE_DELETED');

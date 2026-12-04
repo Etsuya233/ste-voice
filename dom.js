@@ -1,5 +1,23 @@
 const SKIP = 'pre, code, script, style, iframe, textarea, button, details, .ste-voice-error, [hidden], [aria-hidden="true"]';
 const CLOSING_QUOTES = { '“': '”', '「': '」', '『': '』', '"': '"', '«': '»', '＂': '＂' };
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const PROGRESS_ICON = 'M10 2.5a7.5 7.5 0 1 1-7.5 7.5';
+const PLAY_BUTTON_STATES = {
+    idle: { path: 'M5 2.5 17.5 10 5 17.5Z', action: '朗读' },
+    analysis: { path: PROGRESS_ICON, action: '停止等待（分析中）', busy: true },
+    generating: { path: PROGRESS_ICON, action: '停止等待（生成中）', busy: true },
+    playing: { path: 'M4 4h12v12H4Z', action: '停止播放' },
+    error: { path: 'M4 4v5h5M4 9a6.5 6.5 0 1 1 1.6 6.2', action: '重试朗读' },
+};
+
+export function setPlayButtonState(button, state) {
+    const { path, action, busy = false } = PLAY_BUTTON_STATES[state];
+    button.dataset.state = state;
+    button.querySelector('path').setAttribute('d', path);
+    button.setAttribute('aria-busy', String(busy));
+    button.setAttribute('aria-label', `${action} ${button.dataset.label}`);
+    button.title = `${button.dataset.label} · ${action}`;
+}
 
 // A single text index spans Markdown's inline elements. Inserting a button never
 // serializes or replaces the host's HTML, so other extensions retain their nodes.
@@ -38,18 +56,18 @@ function textIndex(root) {
     return { text, points };
 }
 
-function findDialogueEnd(text, needle, cursor, sourceQuote) {
-    if (!needle) return -1;
-    const closingQuote = CLOSING_QUOTES[sourceQuote];
+function findDialogue(text, needle, cursor, sourceQuote) {
     for (let start = text.indexOf(needle, cursor); start >= 0; start = text.indexOf(needle, start + 1)) {
         const end = start + needle.length;
-        if (!closingQuote) return end;
         const before = text[start - 1] === ' ' ? start - 2 : start - 1;
         const after = text[end] === ' ' ? end + 1 : end;
+        const openingQuote = text[before];
+        const closingQuote = CLOSING_QUOTES[openingQuote];
+        const quoted = closingQuote && text[after] === closingQuote;
         // A quoted line may also occur as plain text earlier in the narration.
-        if (text[before] === sourceQuote && text[after] === closingQuote) return end;
+        if (sourceQuote && (!quoted || openingQuote !== sourceQuote)) continue;
+        return { end, anchor: quoted ? after + 1 : end };
     }
-    return -1;
 }
 
 export function attachButtons(root, source, segments, onPlay) {
@@ -62,29 +80,37 @@ export function attachButtons(root, source, segments, onPlay) {
         const openingQuote = source[segment.start - 1];
         const closingQuote = CLOSING_QUOTES[openingQuote];
         const sourceQuote = closingQuote && source[segment.end] === closingQuote ? openingQuote : '';
-        const end = findDialogueEnd(text, needle, cursor, sourceQuote);
+        const match = needle && findDialogue(text, needle, cursor, sourceQuote);
+        if (!match) throw new Error(`Dialogue ${segment.id} not found in rendered message: ${segment.text}`);
+        const { end, anchor } = match;
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'ste-voice-play';
         button.dataset.segment = String(segment.id);
-        button.dataset.state = 'idle';
-        button.textContent = '▶';
-        button.title = `${segment.speaker} · ${segment.text}`;
-        button.setAttribute('aria-label', `朗读 ${segment.speaker}：${segment.text}`);
+        button.dataset.label = `${segment.speaker}：${segment.text}`;
+        const icon = document.createElementNS(SVG_NS, 'svg');
+        icon.setAttribute('viewBox', '0 0 20 20');
+        icon.setAttribute('aria-hidden', 'true');
+        icon.append(document.createElementNS(SVG_NS, 'path'));
+        button.append(icon);
+        setPlayButtonState(button, 'idle');
         button.addEventListener('click', event => {
             event.preventDefault();
             event.stopPropagation();
             onPlay(segment, button);
         });
-        if (end >= 0) {
-            placements.push({ point: points[end - 1], button });
-            cursor = end;
-        } else throw new Error(`Dialogue ${segment.id} not found in rendered message: ${segment.text}`);
+        const point = points[anchor - 1];
+        const quote = point.node.parentElement.closest('q');
+        // Keep the control outside the host's quote styling at the end of a quote.
+        const afterQuote = quote && !quote.contains(points[anchor]?.node) ? quote : null;
+        placements.push({ point, afterQuote, button });
+        cursor = end;
     }
     // Split text nodes from right to left, preserving all earlier offsets.
-    for (const { point, button } of placements.reverse()) {
+    for (const { point, afterQuote, button } of placements.reverse()) {
         const range = document.createRange();
-        range.setStart(point.node, point.offset);
+        if (afterQuote) range.setStartAfter(afterQuote);
+        else range.setStart(point.node, point.offset);
         range.collapse(true);
         range.insertNode(button);
     }
