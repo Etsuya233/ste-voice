@@ -1,3 +1,5 @@
+import { pauseSilencePlayer } from './silence-player.js';
+
 export class AudioCache {
     constructor(name = 'ste-voice-audio', maxBytes = 100 * 1024 * 1024) {
         this.name = name;
@@ -75,9 +77,12 @@ export class AudioPlayer {
     constructor() {
         this.audio = null;
         this.url = null;
+        this.resumeSilencePlayer = null;
     }
 
     stop() {
+        const resume = this.resumeSilencePlayer;
+        this.resumeSilencePlayer = null;
         if (this.audio) {
             this.audio.pause();
             this.audio.removeAttribute('src');
@@ -86,6 +91,7 @@ export class AudioPlayer {
         }
         if (this.url) URL.revokeObjectURL(this.url);
         this.url = null;
+        void resume?.();
     }
 
     async play(blob, onEnded, onError) {
@@ -104,6 +110,12 @@ export class AudioPlayer {
             this.stop();
             onError(error);
         };
-        await audio.play();
+        try {
+            this.resumeSilencePlayer = pauseSilencePlayer();
+            await audio.play();
+        } catch (error) {
+            if (this.audio === audio) this.stop();
+            throw error;
+        }
     }
 }

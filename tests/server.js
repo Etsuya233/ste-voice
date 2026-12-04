@@ -30,6 +30,9 @@ const server = http.createServer(async (req, res) => {
         if (url.pathname === '/test-requests') {
             res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(requests)); return;
         }
+        if (url.pathname === '/scripts/extensions/third-party/Extension-Silence/silence.m4a') {
+            res.setHeader('Content-Type', 'audio/wav'); res.end(wav()); return;
+        }
         if (url.pathname.startsWith('/api/speech/elevenlabs/')) {
             let body = '';
             for await (const part of req) body += part;

@@ -7,6 +7,8 @@
       <label class="checkbox_label"><input type="checkbox" name="enabled"><span>启用逐句朗读</span></label>
       <label class="checkbox_label"><input type="checkbox" name="emotion"><span>点击后用 LLM 标注情感</span></label>
       <label class="checkbox_label"><input type="checkbox" name="cache"><span>保存语音缓存（最多 100 MB）</span></label>
+      <label class="checkbox_label"><input type="checkbox" name="silencePlayerCompatibility" aria-describedby="ste-voice-silence-player-hint"><span>兼容 Silence Player</span></label>
+      <small id="ste-voice-silence-player-hint">仅在此浏览器生效。朗读期间临时暂停正在播放的 Silence Player，朗读结束后恢复。</small>
       <p class="ste-voice-hint">收到回复时只识别台词。点击后才请求模型或生成语音。</p>
       <label>ElevenLabs API Key</label>
       <div class="menu_button menu_button_icon manage-api-keys" data-key="api_key_elevenlabs" role="button" tabindex="0"><i class="fa-solid fa-key"></i><span>管理 ElevenLabs 密钥</span></div>

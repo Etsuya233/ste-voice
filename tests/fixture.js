@@ -94,6 +94,100 @@ async function playAndFinish(index = 0) {
     await until(() => buttons()[index]?.dataset.state === 'idle', 'audio ended');
 }
 
+async function checkSilencePlayer() {
+    const option = field('silencePlayerCompatibility');
+    assert(option instanceof HTMLInputElement && !option.checked, 'Silence Player compatibility defaults to off');
+    const silence = new Audio('/scripts/extensions/third-party/Extension-Silence/silence.m4a');
+    silence.loop = true;
+    document.body.append(silence);
+    const playback = HTMLMediaElement.prototype.play;
+    let pauses = 0;
+    silence.addEventListener('pause', () => pauses++);
+    const handingOff = index => buttons()[index].dataset.state === 'playing' && silence.paused;
+    try {
+        await silence.play();
+        await playAndFinish();
+        assert(pauses === 0, 'Compatibility off leaves Silence Player alone');
+
+        option.checked = true;
+        field('overrides').value = '{"seed":702}';
+        await save();
+        assert(localStorage.getItem('ste-voice:silence-player-compatibility') === 'true', 'Preference saved locally');
+        assert(!Object.hasOwn(ctx.extensionSettings['ste-voice'], option.name), 'Preference stays out of account settings');
+        buttons()[0].click();
+        await until(() => buttons()[0].dataset.state === 'generating', 'uncached speech is generating');
+        assert(!silence.paused, 'Silence Player keeps playing during synthesis');
+        await until(() => handingOff(0), 'speech takes over from Silence Player');
+        await until(() => buttons()[0].dataset.state === 'idle' && !silence.paused, 'natural end restores Silence Player');
+
+        buttons()[0].click();
+        await until(() => handingOff(0), 'first speech takes over');
+        buttons()[1].click();
+        assert(!silence.paused, 'Switching speech returns the player while waiting for the next clip');
+        await until(() => handingOff(1), 'replacement speech takes over');
+        await action('stop');
+        assert(!silence.paused, 'Manual stop restores Silence Player');
+
+        buttons()[0].click();
+        await until(() => handingOff(0), 'speech before chat switch');
+        const beforeChatSwitch = buttons()[0];
+        await eventSource.emit('CHAT_CHANGED');
+        await until(() => buttons()[0] !== beforeChatSwitch && buttons().every(button => button.dataset.state === 'idle'), 'chat switch stops speech');
+        assert(!silence.paused, 'Chat switch restores Silence Player');
+
+        const voiceError = new DOMException('Fixture denied Voice playback', 'NotAllowedError');
+        HTMLMediaElement.prototype.play = function () {
+            return this.src.startsWith('blob:') ? Promise.reject(voiceError) : playback.call(this);
+        };
+        buttons()[0].click();
+        await until(() => buttons()[0].dataset.state === 'error', 'Voice playback fails');
+        assert(!silence.paused, 'Rejected Voice playback restores Silence Player');
+        HTMLMediaElement.prototype.play = playback;
+
+        buttons()[0].click();
+        await until(() => handingOff(0), 'speech before manual Silence Player controls');
+        await silence.play();
+        silence.pause();
+        await action('stop');
+        assert(silence.paused, 'Manual play and pause during speech take precedence over automatic restore');
+
+        silence.pause();
+        await playAndFinish();
+        assert(silence.paused, 'A previously paused Silence Player stays paused');
+
+        await silence.play();
+        buttons()[0].click();
+        await until(() => handingOff(0), 'speech before blocked restoration');
+        const warnings = [];
+        const originalToastr = window.toastr;
+        let hidden = true;
+        let attempts = 0;
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+        window.toastr = { warning: message => warnings.push(message) };
+        silence.play = () => {
+            attempts++;
+            return Promise.reject(new DOMException('Fixture denied Silence Player playback', 'NotAllowedError'));
+        };
+        try {
+            await action('stop');
+            assert(attempts === 1 && warnings.length === 0, 'Blocked restore is attempted once and defers the warning while hidden');
+            hidden = false;
+            document.dispatchEvent(new Event('visibilitychange'));
+            assert(warnings.length === 1 && warnings[0].includes('Silence Player'), 'Returning to the foreground shows the recovery instruction');
+        } finally {
+            delete silence.play;
+            window.toastr = originalToastr;
+            delete document.hidden;
+        }
+    } finally {
+        HTMLMediaElement.prototype.play = playback;
+        option.checked = false;
+        await action('save');
+        silence.pause();
+        silence.remove();
+    }
+}
+
 document.querySelector('#run-tests').addEventListener('click', async () => {
     document.querySelector('#run-tests').disabled = true;
     try {
@@ -289,6 +383,9 @@ document.querySelector('#run-tests').addEventListener('click', async () => {
         await until(() => root().querySelector('[data-status]').textContent.includes('个音色已载入'), 'refresh voice options');
         assert(field('voiceChoice').value === '@manual' && field('voiceId').value === 'manualFixtureVoice', 'Refreshing voices preserves manual choice and ID');
         passed('音色使用原生单选下拉框；选择正确保存；手动 ID 在刷新列表后保留');
+
+        await checkSilencePlayer();
+        passed('Silence Player 开关仅在本机生效，朗读结束、停止、切换和播放失败均归还播放器');
 
         document.querySelector('#test-result').textContent += `\n\n${results.length} / ${results.length} PASS · 模拟接口，未调用真实 LLM 或付费语音服务`;
         document.title = `STE Voice — ${results.length} tests passed`;

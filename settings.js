@@ -1,5 +1,6 @@
 import { DEFAULT_RULES, buildSpeechRequest, formatError, validateSettings } from './core.js';
 import { createBackup, hasElevenLabsKey, readBackup } from './settings-backup.js';
+import { getSilencePlayerCompatibility, saveSilencePlayerCompatibility } from './silence-player.js';
 
 export function cardKey(context) {
     if (context.groupId != null) return `group:${context.groupId}`;
@@ -105,6 +106,7 @@ export async function mountSettings({ getSettings, save, stop, clearCache, loadV
 
     function refresh() {
         const settings = getSettings();
+        field('silencePlayerCompatibility').checked = getSilencePlayerCompatibility();
         for (const key of ['enabled', 'emotion', 'cache']) field(key).checked = settings[key];
         for (const key of ['voiceId', 'overrides', 'speakers']) field(key).value = settings[key];
         const modelSelect = field('model');
@@ -171,10 +173,13 @@ export async function mountSettings({ getSettings, save, stop, clearCache, loadV
         status.textContent = '';
         try {
             switch (action) {
-                case 'save':
-                    save(readDraft());
+                case 'save': {
+                    const draft = readDraft();
+                    saveSilencePlayerCompatibility(field('silencePlayerCompatibility').checked);
+                    save(draft);
                     status.textContent = '已保存';
                     break;
+                }
                 case 'stop':
                     stop();
                     break;
