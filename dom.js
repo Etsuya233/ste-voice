@@ -1,4 +1,5 @@
 const SKIP = 'pre, code, script, style, iframe, textarea, button, details, .ste-voice-error, [hidden], [aria-hidden="true"]';
+const CLOSING_QUOTES = { '“': '”', '「': '」', '『': '』', '"': '"', '«': '»', '＂': '＂' };
 
 // A single text index spans Markdown's inline elements. Inserting a button never
 // serializes or replaces the host's HTML, so other extensions retain their nodes.
@@ -37,14 +38,31 @@ function textIndex(root) {
     return { text, points };
 }
 
-export function attachButtons(root, segments, onPlay) {
+function findDialogueEnd(text, needle, cursor, sourceQuote) {
+    if (!needle) return -1;
+    const closingQuote = CLOSING_QUOTES[sourceQuote];
+    for (let start = text.indexOf(needle, cursor); start >= 0; start = text.indexOf(needle, start + 1)) {
+        const end = start + needle.length;
+        if (!closingQuote) return end;
+        const before = text[start - 1] === ' ' ? start - 2 : start - 1;
+        const after = text[end] === ' ' ? end + 1 : end;
+        // A quoted line may also occur as plain text earlier in the narration.
+        if (text[before] === sourceQuote && text[after] === closingQuote) return end;
+    }
+    return -1;
+}
+
+export function attachButtons(root, source, segments, onPlay) {
     root.querySelectorAll('.ste-voice-play, .ste-voice-error').forEach(node => node.remove());
     const { text, points } = textIndex(root);
     const placements = [];
     let cursor = 0;
     for (const segment of segments) {
         const needle = (segment.displayText ?? segment.text).replace(/\s+/g, ' ').trim();
-        const start = needle ? text.indexOf(needle, cursor) : -1;
+        const openingQuote = source[segment.start - 1];
+        const closingQuote = CLOSING_QUOTES[openingQuote];
+        const sourceQuote = closingQuote && source[segment.end] === closingQuote ? openingQuote : '';
+        const end = findDialogueEnd(text, needle, cursor, sourceQuote);
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'ste-voice-play';
@@ -58,8 +76,7 @@ export function attachButtons(root, segments, onPlay) {
             event.stopPropagation();
             onPlay(segment, button);
         });
-        if (start >= 0) {
-            const end = start + needle.length;
+        if (end >= 0) {
             placements.push({ point: points[end - 1], button });
             cursor = end;
         } else throw new Error(`Dialogue ${segment.id} not found in rendered message: ${segment.text}`);

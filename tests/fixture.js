@@ -106,6 +106,19 @@ document.querySelector('#run-tests').addEventListener('click', async () => {
         assert(document.querySelectorAll('#chat q').length === 0, 'Fixture remains original Markdown DOM');
         passed('收到消息仅提取台词；Markdown 节点保留；重复台词分别挂载');
 
+        ctx.chat.push({ mes: '她刚走到门口。\n\n她说：<q>「 **走** 」</q>\n\n她想走近一点。\n\n又说：「走」', name: '小雨', is_user: false, swipe_id: 0 });
+        render();
+        await eventSource.emit('CHARACTER_MESSAGE_RENDERED');
+        await until(() => buttons().length === 5, 'short dialogue controls');
+        const paragraphs = [...document.querySelectorAll('.mes[mesid="1"] .mes_text p')];
+        assert(!paragraphs[0].querySelector('.ste-voice-play') && !paragraphs[2].querySelector('.ste-voice-play'), 'Short dialogue buttons must skip identical words in narration');
+        assert(paragraphs[1].querySelector('q .ste-voice-play') && paragraphs[3].querySelector('.ste-voice-play'), 'Repeated short dialogue buttons follow both quotes');
+        ctx.chat.pop();
+        render();
+        await eventSource.emit('MESSAGE_DELETED');
+        await until(() => buttons().length === 3, 'original dialogue controls restored');
+        passed('单字台词与旁白重字时，按钮跟随各处台词');
+
         assert(!root().querySelector('[data-action="models"]'), 'Model selector needs no model catalog endpoint');
         assert(field('model').options.length === 9 && field('model').value === 'eleven_v3', 'Built-in models keep configured selection');
         assert(field('model').querySelector('option[value="eleven_v4"]').textContent === 'Eleven v4 · eleven_v4', 'Model label shows name and ID');

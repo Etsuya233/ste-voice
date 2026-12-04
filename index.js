@@ -200,7 +200,7 @@ function scan() {
         messages.set(id, record);
         try {
             record.segments = prepareSegments(message.mes, rules, message.name, id);
-            attachButtons(root, record.segments, (segment, button) => play(record, segment, button));
+            attachButtons(root, record.source, record.segments, (segment, button) => play(record, segment, button));
             for (const button of root.querySelectorAll('.ste-voice-play')) button.dataset.label = button.title;
         } catch (error) {
             showMessageError(root, error);
