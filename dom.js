@@ -56,9 +56,33 @@ function textIndex(root) {
     return { text, points };
 }
 
+function escapePattern(text) {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function dialoguePattern(needle) {
+    const parts = needle.split(/( *(?:\[[^[\]]+\] *)+)/);
+    // A display rule can remove any of the source tags and adjacent whitespace.
+    // Consume spaces and tags when present so long tag runs do not backtrack.
+    const space = '(?: |(?! ))';
+    const pattern = parts.map((part, index) => {
+        if (index % 2 === 0) return escapePattern(part);
+        const tags = Array.from(part.matchAll(/\[[^[\]]+\]/g), ([tag]) => {
+            const literal = escapePattern(tag);
+            return `(?:${literal}${space}|(?!${literal}))`;
+        });
+        return space + tags.join('');
+    }).join('');
+    return new RegExp(pattern, 'g');
+}
+
 function findDialogue(text, needle, cursor, sourceQuote) {
-    for (let start = text.indexOf(needle, cursor); start >= 0; start = text.indexOf(needle, start + 1)) {
-        const end = start + needle.length;
+    const pattern = dialoguePattern(needle);
+    pattern.lastIndex = cursor;
+    for (let match; (match = pattern.exec(text));) {
+        const start = match.index;
+        const end = pattern.lastIndex;
+        pattern.lastIndex = start + 1;
         const before = text[start - 1] === ' ' ? start - 2 : start - 1;
         const after = text[end] === ' ' ? end + 1 : end;
         const openingQuote = text[before];
@@ -66,7 +90,9 @@ function findDialogue(text, needle, cursor, sourceQuote) {
         const quoted = closingQuote && text[after] === closingQuote;
         // A quoted line may also occur as plain text earlier in the narration.
         if (sourceQuote && (!quoted || openingQuote !== sourceQuote)) continue;
-        return { end, anchor: quoted ? after + 1 : end };
+        const displayText = match[0].trim();
+        if (!displayText && !quoted) continue;
+        return { displayText, anchor: quoted ? after + 1 : end };
     }
 }
 
@@ -82,12 +108,12 @@ export function attachButtons(root, source, segments, onPlay) {
         const sourceQuote = closingQuote && source[segment.end] === closingQuote ? openingQuote : '';
         const match = needle && findDialogue(text, needle, cursor, sourceQuote);
         if (!match) throw new Error(`Dialogue ${segment.id} not found in rendered message: ${segment.text}`);
-        const { end, anchor } = match;
+        const { displayText, anchor } = match;
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'ste-voice-play';
         button.dataset.segment = String(segment.id);
-        button.dataset.label = `${segment.speaker}：${segment.text}`;
+        button.dataset.label = `${segment.speaker}：${displayText === needle ? segment.text : displayText}`;
         const icon = document.createElementNS(SVG_NS, 'svg');
         icon.setAttribute('viewBox', '0 0 20 20');
         icon.setAttribute('aria-hidden', 'true');
@@ -104,7 +130,7 @@ export function attachButtons(root, source, segments, onPlay) {
         // Keep the control outside the host's quote styling at the end of a quote.
         const afterQuote = quote && !quote.contains(points[anchor]?.node) ? quote : null;
         placements.push({ point, afterQuote, button });
-        cursor = end;
+        cursor = anchor;
     }
     // Split text nodes from right to left, preserving all earlier offsets.
     for (const { point, afterQuote, button } of placements.reverse()) {
