@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createHash } from 'node:crypto';
 import { DEFAULT_SETTINGS } from '../core.js';
 import { createVoiceApi } from '../voice-api.js';
 
@@ -62,4 +63,48 @@ test('public status explains missing or invalid configuration without making a r
     const incomplete = createVoiceApi(() => DEFAULT_SETTINGS, getAudio);
     assert.equal(incomplete.getStatus().available, false);
     await assert.rejects(incomplete.synthesize('输入'), /voice_id/);
+});
+
+test('public synthesis identity comes from the same effective request as its audio', async () => {
+    const firstSettings = {
+        ...structuredClone(DEFAULT_SETTINGS),
+        voiceId: 'voice',
+        overrides: '{"voice_settings":{"stability":0.5,"similarity_boost":0.7},"language_code":"zh"}',
+    };
+    let settings = firstSettings;
+    const calls = [];
+    const { promise, resolve } = Promise.withResolvers();
+    const hash = value => createHash('sha256').update(value).digest('hex');
+    const api = createVoiceApi(() => settings, (request, useCache) => {
+        calls.push({ request, useCache });
+        return promise;
+    }, hash);
+
+    const lookup = api.getCacheKey();
+    assert.match(lookup, /^ste-voice-v1:[0-9a-f]{64}$/);
+    settings = {
+        ...firstSettings,
+        cache: false,
+        emotion: true,
+        overrides: '{"language_code":"zh","text":"ignored","voice_settings":{"similarity_boost":0.7,"stability":0.5}}',
+    };
+    assert.equal(api.getCacheKey(), lookup);
+    settings = { ...settings, overrides: '{"voice_settings":{"stability":0.8}}' };
+    const changedKey = api.getCacheKey();
+    assert.notEqual(changedKey, lookup);
+    const synthesis = api.synthesizeWithCacheKey('要朗读的原文');
+    settings = firstSettings;
+    assert.equal(api.getCacheKey(), lookup);
+    assert.equal(createVoiceApi(() => settings, () => assert.fail('Unexpected synthesis'), hash).getCacheKey(), lookup);
+
+    const audio = new Blob(['ID3'], { type: 'audio/mpeg' });
+    resolve(audio);
+    assert.deepEqual(await synthesis, { audio, cacheKey: changedKey });
+    assert.deepEqual(calls, [{
+        request: {
+            voiceId: 'voice',
+            request: { model_id: 'eleven_v3', text: '要朗读的原文', voice_settings: { stability: 0.8 } },
+        },
+        useCache: false,
+    }]);
 });

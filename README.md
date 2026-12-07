@@ -29,6 +29,8 @@
 
 STE-Phone 的「声乐园」可选择 STE Voice 作为语音服务。STE Voice 通过公开接口提供当前音色、模型和手动文本合成。手动合成沿用全局请求复写和音频缓存，文本取自调用方输入框。修改并保存 STE Voice 设置后，下一次合成使用新配置。
 
+需要持久复用音频的调用方可通过 `STE_VOICE_API.getCacheKey()` 查询当前合成配置的稳定标识，再结合自己的文本查缓存。未命中时调用 `await STE_VOICE_API.synthesizeWithCacheKey(text, signal)`，以返回的 `{ audio, cacheKey }` 保存结果。查询后可能切换 Profile，因此写入必须使用返回的标识。恢复相同的有效合成参数会得到相同标识。两个方法是 v1 的可选扩展，原有 `synthesize(text, signal)` 继续返回音频 Blob。
+
 ## 请求复写
 
 「请求复写」支持两个 JSON 对象，优先级为：**默认音色/模型/台词 → 全局请求 JSON → 说话者请求 JSON**。嵌套对象逐层合并，数组、标量及 `null` 整体替换。全局或角色层的 `voice_id` 替换音色路径参数，不放入 ElevenLabs 的请求体。

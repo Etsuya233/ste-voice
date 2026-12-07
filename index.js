@@ -1,4 +1,4 @@
-import { showdown } from '/lib.js';
+import { sha256, showdown } from '/lib.js';
 import { DEFAULT_SETTINGS, EMOTION_PROMPT, applyAnnotations, buildSpeechRequest, extractDialogue, formatError, stableStringify, validateSettings } from './core.js';
 import { AudioCache, AudioPlayer } from './audio.js';
 import { attachButtons, setPlayButtonState, showMessageError } from './dom.js';
@@ -291,7 +291,7 @@ async function init() {
         if (external) scheduleScan();
     }).observe(document.querySelector('#chat'), { childList: true, subtree: true, characterData: true });
     scheduleScan();
-    window.STE_VOICE_API = createVoiceApi(() => settingsValid ? settings : undefined, getAudio);
+    window.STE_VOICE_API = createVoiceApi(() => settingsValid ? settings : undefined, getAudio, sha256);
     window.dispatchEvent(new Event('ste-voice:changed'));
 }
 
