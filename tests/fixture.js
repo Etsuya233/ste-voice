@@ -40,8 +40,8 @@ const ctx = {
 };
 window.SillyTavern = { getContext: () => ctx };
 const markdown = new showdown.Converter();
-function render() {
-    document.querySelector('#chat').innerHTML = ctx.chat.map((message, id) => `<div class="mes" mesid="${id}"><b>${message.name}</b><div class="mes_text">${markdown.makeHtml(message.mes)}</div></div>`).join('');
+function render(displayText = text => text) {
+    document.querySelector('#chat').innerHTML = ctx.chat.map((message, id) => `<div class="mes" mesid="${id}"><b>${message.name}</b><div class="mes_text">${markdown.makeHtml(displayText(message.mes))}</div></div>`).join('');
 }
 render();
 // Background tabs may throttle polling past the entire short WAV playback.
@@ -238,6 +238,28 @@ document.querySelector('#run-tests').addEventListener('click', async () => {
         await playAndFinish();
         assert((await requests()).length === 1, 'Replay used IndexedDB');
         passed('首次点击合成，重复点击播放缓存；合成文字去除 Markdown');
+
+        const tagged = '等一下。\n\n她说：<q>“[curious] 等一下[clears throat]。”</q>\n\n又说：“[whispers]等一下[clears throat]。”\n\n最后说：“请看[附件]。”';
+        ctx.chat.push({ mes: tagged, name: '小雨', is_user: false, swipe_id: 0 });
+        render(text => text.replace(/\[(?:curious|clears throat)\]/g, ''));
+        await eventSource.emit('CHARACTER_MESSAGE_RENDERED');
+        const taggedRoot = document.querySelector('.mes[mesid="1"] .mes_text');
+        await until(() => taggedRoot.querySelector('.ste-voice-error') || buttons().length === 6, 'tagged dialogue controls');
+        assert(!taggedRoot.querySelector('.ste-voice-error'), taggedRoot.querySelector('.ste-voice-error')?.textContent);
+        const taggedParagraphs = [...taggedRoot.querySelectorAll('p')];
+        assert(!taggedParagraphs[0].querySelector('.ste-voice-play'), 'A hidden tag does not move the button to narration');
+        const hiddenTagButton = taggedParagraphs[1].querySelector('q + .ste-voice-play');
+        assert(hiddenTagButton && !hiddenTagButton.title.includes('[curious]'), 'Button follows the quote and keeps the tags hidden');
+        assert(taggedParagraphs[2].querySelector('.ste-voice-play')?.dataset.segment === '1', 'Button follows the next quote with a visible tag');
+        assert(taggedParagraphs[3].textContent.includes('[附件]') && taggedParagraphs[3].querySelector('.ste-voice-play'), 'Ordinary brackets still match');
+        await playAndFinish(3);
+        assert((await requests()).at(-1).body.request.text === '[curious] 等一下[clears throat]。', 'Original audio tags reach synthesis');
+        assert(ctx.chat[1].mes === tagged, 'Original tagged dialogue stays in the chat record');
+        ctx.chat.pop();
+        render();
+        await eventSource.emit('MESSAGE_DELETED');
+        await until(() => buttons().length === 3, 'original controls after tagged dialogue');
+        passed('显示正则隐藏标签后，播放按钮仍跟随台词，语音请求保留原始标签');
 
         field('overrides').value = '{"voice_id":"globalVoice","seed":7,"voice_settings":{"stability":0.5,"similarity_boost":0.8}}';
         field('speakers').value = '{"小雨":{"voice_id":"speakerVoice","voice_settings":{"stability":1}}}';
